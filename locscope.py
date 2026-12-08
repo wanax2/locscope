@@ -20,8 +20,10 @@ Usage (Windows PowerShell):
   python locscope.py .\\Takeout\\ --start 2020-01-01 --end 2022-12-31 --geocode 25
 
 Nothing is uploaded anywhere. The only network use is (a) the report page
-loading map tiles/Leaflet when you open it, and (b) --geocode, which asks
-OpenStreetMap Nominatim for the names of your top N places.
+loading map tiles/Leaflet when you open it, (b) --geocode, which asks
+OpenStreetMap Nominatim for the names of your top N places, and (c) Google
+place-name lookups for places not yet in places_cache.json - only if you have
+supplied a Google Places API key (google_api_key.txt or GOOGLE_MAPS_API_KEY).
 """
 
 import argparse
@@ -39,7 +41,7 @@ import zipfile
 from collections import defaultdict, Counter
 from datetime import datetime, timedelta, timezone, date
 
-VERSION = "2.0"
+VERSION = "2.1"
 
 # --------------------------------------------------------------------------
 # Small helpers
@@ -649,7 +651,9 @@ def parse_json_lines(text, st, name):
 
 # ---- CSV (GPSLogger, Life360/Arc/other app exports, spreadsheets) -----------
 OUTPUT_CSVS = {"imported_places.csv", "places.csv", "visits.csv", "trips_by_mode.csv", "daily.csv", "away_trips.csv", "regions.csv",
-               "points.csv", "my_places.csv", "tombstones.csv"}
+               "points.csv", "my_places.csv", "tombstones.csv", "place_visits.csv", "restaurants.csv", "lodging_stays.csv",
+               "closed_removed.csv", "categories_by_year.csv", "all_visits.csv", "overnight_stays.csv",
+               "travel_by_year.csv"}
 
 
 def parse_csv(data, st, name):
@@ -1751,6 +1755,12 @@ class Analyzer:
             X = None
         stage("Finding your places", 50)
         self.build_places()
+        try:  # Google's names and types for places known only by place ID (cache first; API only with a key)
+            import locscope_places as GP
+            stage("Naming places", 53)
+            GP.apply(self)
+        except ImportError:
+            pass
         if self.args.geocode:
             stage("Looking up street addresses", 55)  # addresses + place types, before anything is labeled
             top = sorted(self.places.values(), key=lambda p: -p["hours"])
@@ -1866,7 +1876,8 @@ def geocode_places(places, n, cache_path):
             if c.get("cat"):
                 try:
                     from locscope_plus import type_group
-                    p["ptype"] = type_group(c["cat"], c.get("typ", ""))
+                    if not p.get("ptype"):  # Google's type (locscope_places) wins over OpenStreetMap's
+                        p["ptype"] = type_group(c["cat"], c.get("typ", ""))
                 except ImportError:
                     pass
             if not p.get("address"):
@@ -2427,6 +2438,13 @@ def main(argv=None):
     ap.add_argument("--watch", type=float, nargs="?", const=60, metavar="SECONDS",
                     help="keep running; re-analyze whenever the input files change (checks every 60 s)")
     ap.add_argument("--geodata", help="folder for the GeoNames city list (default: geodata next to this script)")
+    ap.add_argument("--google-key", metavar="KEY", help="Google Places API key for naming new places (default: the "
+                                                        "GOOGLE_MAPS_API_KEY variable, or google_api_key.txt)")
+    ap.add_argument("--places-cache", metavar="FILE", help="Google place-name cache (default: places_cache.json in the "
+                                                           "geodata folder)")
+    ap.add_argument("--places-max", type=int, default=1000, metavar="N",
+                    help="most Google place lookups in one run (default 1000)")
+    ap.add_argument("--no-google-places", action="store_true", help="don't use Google place names at all")
     a = ap.parse_args(argv)
     here = os.path.dirname(os.path.abspath(__file__))
 
@@ -2567,6 +2585,11 @@ def main(argv=None):
                     shutil.copy2(src, dst)
     stage("Writing spreadsheets", 82)
     write_csvs(an, a.out)
+    try:
+        import locscope_places as GP
+        GP.write_csvs(an, a.out)
+    except ImportError:
+        pass
     try:
         import locscope_extras as X
         X.write_extra_csvs(an, a.out)

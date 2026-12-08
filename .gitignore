@@ -6,3 +6,6 @@ locscope_report/
 geodata/
 out*/
 samples/
+places_cache.json
+google_api_key.txt
+LocScope Places/

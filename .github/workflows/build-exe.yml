@@ -20,7 +20,7 @@ jobs:
       - run: >
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name LocScope
           --add-data "report_template.html;." --add-data "locscope_app.html;." --add-data "mapdata;mapdata"
-          --hidden-import locscope --hidden-import locscope_extras --hidden-import locscope_more --hidden-import locscope_plus --collect-data tzdata --collect-all webview --hidden-import clr
+          --hidden-import locscope --hidden-import locscope_extras --hidden-import locscope_more --hidden-import locscope_plus --hidden-import locscope_places --collect-data tzdata --collect-all webview --hidden-import clr
           locscope_app.py
       - uses: actions/upload-artifact@v4
         with:
