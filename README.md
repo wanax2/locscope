@@ -201,6 +201,33 @@ Mom's house,,,150,"456 Oak Ave, Springfield, VA"
 - LocScope picks up `my_places.csv` automatically if it's in the current folder or next to the script. To use a different file, add `--places file.csv`.
 - To get coordinates, right-click a spot in Google Maps and click the numbers at the top of the menu to copy them.
 
+## Google place names (optional)
+
+Phone Timeline exports identify most stops only by a Google place ID. LocScope can turn those into real names
+("Zaytinya", "Trader Joe's") and place types, using the Google Places API (New) and a local cache so each place is
+looked up once.
+
+1. In Google Cloud Console, enable **Places API (New)** and create an API key restricted to that API.
+2. Save the key as a one-line file `google_api_key.txt` next to `locscope.py` (or set `GOOGLE_MAPS_API_KEY`, or pass
+   `--google-key`). Never commit the key; it is in `.gitignore`.
+3. Run LocScope as usual. New places are looked up (at most `--places-max`, default 1000, per run) and saved in
+   `places_cache.json` in the geodata folder. A `places_cache.json` next to the script is merged in automatically.
+
+With no key, LocScope uses whatever is already in the cache and sends nothing to Google. `--no-google-places` turns
+the feature off. Names you set in `my_places.csv` always win.
+
+What it adds:
+
+- Google names and types throughout the report (the place-types section uses Google's category when it has one).
+- Older place IDs that Google tagged as home or work are labelled instead of shown as coordinates.
+- `place_visits.csv`, `restaurants.csv`, `lodging_stays.csv`, `categories_by_year.csv`.
+- `closed_removed.csv`: businesses that have closed and places Google has deleted, with web-search, map and
+  Web Archive links for finding out what was there.
+
+`locscope_places.py` can also be run by itself on a `Timeline.json`; see the top of that file.
+
+`places_cache.json` lists every place you have been, so keep it private.
+
 ## Look up a location
 
 ```powershell
